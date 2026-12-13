@@ -36,14 +36,19 @@ test('schedule runs the queued branch backup while duplicate webhooks remain ski
   }
 });
 
-test('scheduled step computes Shanghai yesterday and cannot publish a partial backup', () => {
+test('scheduled step selects the Shanghai date and cannot publish a partial backup', () => {
   const backup = job('backup-and-build', 'deploy-pages');
-  const step = backup.split("      - name: Reconcile yesterday's activities (scheduled)")[1]
+  const step = backup.split("      - name: Reconcile scheduled activities")[1]
     .split('\n      - name:')[0];
   assert.match(step, /if: github\.event_name == 'schedule'/);
   assert.match(step, /C2_ACCESS_TOKEN: \$\{\{ secrets\.C2_ACCESS_TOKEN \}\}/);
   assert.match(step, /set -euo pipefail/);
-  assert.match(step, /WORKOUT_DATE="\$\(TZ=Asia\/Shanghai date -d 'yesterday' \+%F\)"/);
+  assert.ok(step.includes('SCHEDULE: ${{ github.event.schedule }}'));
+  assert.ok(step.includes('WORKOUT_DATE="$(TZ=Asia/Shanghai date -d "$day" +%F)"'));
+  const schedules = [...workflow.matchAll(/- cron: '([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(schedules, ['15 19 * * *', '35 * * * *']);
+  assert.ok(step.includes("'15 19 * * *') day=yesterday ;;"));
+  assert.ok(step.includes("'35 * * * *') day=today ;;"));
   assert.match(step, /uv run download_history\.py --date "\$WORKOUT_DATE"/);
   assert.doesNotMatch(step, /github\.event\.inputs|continue-on-error/);
   assert.doesNotMatch(step.slice(step.indexOf('        run: |')), /\$\{\{/);

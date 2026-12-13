@@ -27,7 +27,8 @@ test('Concept2 credential is exposed only to API calling steps', () => {
       'Download single activity (manual trigger)',
       'Download full history (manual trigger)',
       'Download day activities (manual trigger)',
-      "Reconcile yesterday's activities (scheduled)"
+      'Reconcile scheduled activities',
+      'Refresh official splits and stroke pace'
     ])],
     [history, new Set(['Validate Concept2 Access Token', 'Download full workout history'])]
   ]) {
@@ -74,7 +75,7 @@ test('all external actions are pinned and jobs have only their required token pe
   for (const workflow of [backup, history]) {
     const actions = [...workflow.matchAll(/^\s+uses: ([^\s#]+)/gm)].map((match) => match[1]);
     assert.ok(actions.length > 0);
-    for (const action of actions) assert.match(action, /^[\w.-]+\/[\w.-]+@[a-f0-9]{40}$/);
+    for (const action of actions) assert.match(action, /^[\w.-]+\/[\w.-]+(?:\/(?:restore|save))?@[a-f0-9]{40}$/);
     assert.match(workflow, /^permissions: \{\}$/m);
     assert.doesNotMatch(workflow, /ad-m\/github-push-action|@master/);
   }

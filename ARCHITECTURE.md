@@ -1,6 +1,6 @@
 # Concept2 Backup 架构
 
-本项目将 Concept2 Logbook 训练备份为 `data/<year>/YYYY_MM_DD_<result_id>.tcx`，维护 `data/stats.json` 和热力图，并用 GitHub Pages 发布仪表盘。即时 Webhook 与每日核对共用 [`.github/workflows/backup.yml`](.github/workflows/backup.yml)，但触发来源和去重方式不同。
+本项目将 Concept2 Logbook 训练备份为 `data/<year>/YYYY_MM_DD_<result_id>.tcx`，维护 `data/stats.json` 和热力图，并用 GitHub Pages 发布仪表盘。即时 Webhook 与定时核对共用 [`.github/workflows/backup.yml`](.github/workflows/backup.yml)，但触发来源和去重方式不同。
 
 ## 组件与凭据
 
@@ -41,6 +41,7 @@ Worker 使用两个 Cloudflare 限速绑定：总体约每 60 秒 10 次、同�
 | 手动 `mode=single` + `result_id` | 重新下载一条训练 |
 | 手动 `mode=day` + `workout_date` | 严格核对指定 `YYYY-MM-DD` 日期的全部训练，只补缺失项 |
 | 手动 `mode=full` | 分页核对完整历史 |
+| 每小时 `schedule` | 每小时第 35 分核对执行时的北京时间当天，跳过已备份的有效记录 |
 | 每日 `schedule` | 计划在北京时间 03:15 运行，按**实际执行时**的北京时间核对前一天；GitHub 调度可能延迟 |
 
 按日期核对先验证全部分页元数据及唯一训练 ID，再下载对应日期的缺失项；元数据不完整、重复 ID 或跨日期同 ID 冲突会失败关闭，避免错误删除或覆盖。更新路径使用待处理日志和原子写入来支持中断后的恢复；统计逻辑保留已有的人工调整值，不应通过全量重算原始 TCX 抹掉这些调整。损坏或无法解析的已处理 TCX 会阻止推断旧贡献。删除事件保留审计记录，不会仅凭 Webhook 擅自抹除历史数据。
