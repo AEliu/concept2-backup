@@ -1,5 +1,16 @@
 # Concept2 webhook receiver
 
+## Optional Strava trigger
+
+Strava activity creations can wake the same backup workflow. The notification does not identify the sport or the Concept2 result. Any activity created for the configured athlete can therefore trigger a check. GitHub Actions uses the event time in Shanghai to reconcile that day and the preceding day from Concept2. Existing valid TCX files are skipped. The hourly and overnight schedules continue independently.
+
+1. Authorize a Strava application for the intended athlete. Check [existing subscriptions](https://developers.strava.com/docs/webhooks/) first. Strava allows one subscription per application. Leave unrelated subscriptions intact.
+2. Configure independent Worker secrets `STRAVA_WEBHOOK_SECRET` and `STRAVA_VERIFY_TOKEN` (32 random bytes each, lowercase hex). Set `STRAVA_OWNER_ID` to the athlete's numeric ID. Keep callback paths and challenge query strings out of logs.
+3. Register `https://<your-worker-host>/strava/<STRAVA_WEBHOOK_SECRET>` with the matching verification token. Store the returned numeric ID as `STRAVA_SUBSCRIPTION_ID`. The application secret stays with the registration client.
+4. Check for a new `strava_activity_created` repository dispatch after a real upload. A successful GET challenge verifies the callback only. Ignore update and delete notices to avoid changing Concept2 records based on Strava edits.
+
+## Concept2 delivery
+
 Concept2 documents an endpoint URL and JSON `data` envelope for its webhooks, but a [production-tested historical fix](https://github.com/AEliu/concept2-backup/commit/6e85ed23ef956715014f1663a445b928e4361929) found top-level event fields in actual delivery. Concept2 does not document delivery signatures or configurable request headers. This Worker authenticates the endpoint with a secret URL path. Configure the webhook in the Concept2 developer portal as:
 
 ```text

@@ -27,6 +27,7 @@ test('Concept2 credential is exposed only to API calling steps', () => {
       'Download single activity (manual trigger)',
       'Download full history (manual trigger)',
       'Download day activities (manual trigger)',
+      'Reconcile Concept2 after Strava creation',
       'Reconcile scheduled activities',
       'Refresh official splits and stroke pace'
     ])],
