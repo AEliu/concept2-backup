@@ -2,7 +2,8 @@ name: Backup Concept2 & Deploy Web
 
 on:
   schedule:
-    - cron: '15 19 * * *' # 03:15 Asia/Shanghai
+    - cron: '15 19 * * *' # 03:15 Asia/Shanghai, previous day
+    - cron: '35 * * * *' # Current Shanghai day
   workflow_dispatch:
     inputs:
       mode:
@@ -199,14 +200,20 @@ jobs:
           WORKOUT_DATE: ${{ github.event.inputs.workout_date }}
         run: uv run download_history.py --date "$WORKOUT_DATE"
 
-      - name: Reconcile yesterday's activities (scheduled)
+      - name: Reconcile scheduled activities
         if: github.event_name == 'schedule'
         working-directory: scripts
         env:
+          SCHEDULE: ${{ github.event.schedule }}
           C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          WORKOUT_DATE="$(TZ=Asia/Shanghai date -d 'yesterday' +%F)"
+          case "$SCHEDULE" in
+            '15 19 * * *') day=yesterday ;;
+            '35 * * * *') day=today ;;
+            *) echo "Unexpected schedule" >&2; exit 1 ;;
+          esac
+          WORKOUT_DATE="$(TZ=Asia/Shanghai date -d "$day" +%F)"
           uv run download_history.py --date "$WORKOUT_DATE"
 
       # 保留 Python 生成的热力图 (用于仓库存档)
