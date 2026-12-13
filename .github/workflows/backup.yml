@@ -25,7 +25,7 @@ on:
         type: string
 
   repository_dispatch:
-    types: [c2_new_activity]
+    types: [c2_new_activity, strava_activity_created]
 
 concurrency:
   group: c2-backup-${{ github.repository }}-${{ github.ref }}
@@ -113,14 +113,14 @@ jobs:
 
       # --- 阶段二：下载数据 & 生成静态图 ---
       - name: Validate Concept2 Access Token
-        if: github.event_name != 'repository_dispatch' || github.event.client_payload.event_type == 'result-added' || github.event.client_payload.event_type == 'result-updated'
+        if: github.event_name != 'repository_dispatch' || github.event.action == 'strava_activity_created' || github.event.client_payload.event_type == 'result-added' || github.event.client_payload.event_type == 'result-updated'
         working-directory: scripts
         env:
           C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
         run: uv run simple_auth.py
 
       - name: Validate repository dispatch
-        if: github.event_name == 'repository_dispatch'
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'c2_new_activity'
         working-directory: scripts
         env:
           RESULT_ID: ${{ github.event.client_payload.result_id }}
@@ -136,7 +136,7 @@ jobs:
           esac
 
       - name: Download single activity (repository dispatch)
-        if: github.event_name == 'repository_dispatch' && (github.event.client_payload.event_type == 'result-added' || github.event.client_payload.event_type == 'result-updated')
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'c2_new_activity' && (github.event.client_payload.event_type == 'result-added' || github.event.client_payload.event_type == 'result-updated')
         working-directory: scripts
         env:
           C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
@@ -161,7 +161,7 @@ jobs:
           esac
 
       - name: Record deleted activity (repository dispatch)
-        if: github.event_name == 'repository_dispatch' && github.event.client_payload.event_type == 'result-deleted'
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'c2_new_activity' && github.event.client_payload.event_type == 'result-deleted'
         working-directory: scripts
         env:
           RESULT_ID: ${{ github.event.client_payload.result_id }}
@@ -199,6 +199,22 @@ jobs:
           C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
           WORKOUT_DATE: ${{ github.event.inputs.workout_date }}
         run: uv run download_history.py --date "$WORKOUT_DATE"
+
+      - name: Reconcile Concept2 after Strava creation
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'strava_activity_created'
+        working-directory: scripts
+        env:
+          C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
+          EVENT_TIME: ${{ github.event.client_payload.event_time }}
+          TZ: Asia/Shanghai
+        run: |
+          set -euo pipefail
+          [[ "$EVENT_TIME" =~ ^[0-9]{10}$ ]] || exit 1
+          # A workout may start before midnight and reach Strava the following day.
+          for offset in 0 86400; do
+            day="$(date -d "@$((10#$EVENT_TIME - offset))" +%F)"
+            uv run download_history.py --date "$day"
+          done
 
       - name: Reconcile scheduled activities
         if: github.event_name == 'schedule'
@@ -246,7 +262,7 @@ jobs:
           RESULT_ID: ${{ github.event.client_payload.result_id }}
           EVENT_TYPE: ${{ github.event.client_payload.event_type }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "repository_dispatch" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "repository_dispatch" ] && [ -n "$RESULT_ID" ]; then
             if [ "$EVENT_TYPE" = "result-deleted" ]; then
               git commit -m "Record deleted activity ${RESULT_ID} [skip ci]"
             else

@@ -2,7 +2,13 @@ name = 'concept2-backup'
 main = "src/index.js"
 compatibility_date = "2025-11-21"
 
-# Secrets (set with wrangler secret): GITHUB_PAT, WEBHOOK_SECRET
+# Secrets: GITHUB_PAT, WEBHOOK_SECRET, C2_CLIENT_ID, C2_CLIENT_SECRET, C2_USER_ID
+# Optional: STRAVA_WEBHOOK_SECRET, STRAVA_VERIFY_TOKEN, STRAVA_OWNER_ID, STRAVA_SUBSCRIPTION_ID
+workers_dev = true
+routes = [{ pattern = "concept2.qcchao.com", custom_domain = true }]
+
+[vars]
+C2_OAUTH_ORIGIN = "https://concept2.qcchao.com"
 
 [[ratelimits]]
 name = "WEBHOOK_RATE_LIMIT"
