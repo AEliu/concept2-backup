@@ -24,7 +24,7 @@ Concept2 Webhook
         -> web/ 构建并部署 Pages
 ```
 
-如果不配置 Webhook，也可以手动触发工作流做全量、单条或指定日期下载；定时任务每天核对前一天的活动。
+如果不配置 Webhook，也可以手动触发工作流做全量、单条或指定日期下载。
 
 ## 目录结构
 
@@ -59,7 +59,6 @@ Concept2 Webhook
 
 - `repository_dispatch`（由 Worker 触发）
 - `workflow_dispatch`（手动触发）
-- `schedule`（每天核对前一天的活动，按北京时间计算日期）
 
 手动触发参数：
 
@@ -148,7 +147,7 @@ Concept2 官方文档给出 `data` 包络（新增/更新 ID 在 `data.result.id
 ## 常见问题
 
 - GitHub Actions 的 Concept2 API 校验报 401：检查 `C2_ACCESS_TOKEN`；Worker 的 POST 返回 401：检查 Webhook URL 的路径与 Worker `WEBHOOK_SECRET` 是否一致
-- 新活动未即时触发：先核对同一 Concept2 应用是否已授权，再查看 Worker 的真实 POST 请求和 GitHub Actions 的 `repository_dispatch` 运行。直接调用 GitHub repository dispatch 仅验证 GitHub 侧；`schedule` 补录成功也不能证明即时 Webhook 正常
+- 新活动未即时触发：先核对同一 Concept2 应用是否已授权，再查看 Worker 的真实 POST 请求和 GitHub Actions 的 `repository_dispatch` 运行。直接调用 GitHub repository dispatch 仅验证 GitHub 侧；手动补录成功也不能证明即时 Webhook 正常
 - 调试 Worker 时，原始 `wrangler tail` 事件可能含带密钥的完整请求 URL。只记录脱敏后的时间、HTTP 状态、`X-Request-Id` 和错误短语，不发布原始日志
 - 前端没有数据：确认 `web/public/stats.json` 已注入最新数据（CI 中会自动复制）
 

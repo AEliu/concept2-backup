@@ -1,9 +1,6 @@
 name: Backup Concept2 & Deploy Web
 
 on:
-  schedule:
-    - cron: '15 19 * * *' # 03:15 Asia/Shanghai, previous day
-    - cron: '35 * * * *' # Current Shanghai day
   workflow_dispatch:
     inputs:
       mode:
@@ -82,7 +79,7 @@ jobs:
   # Job 1: 数据更新 + 前端构建
   backup-and-build:
     needs: webhook-preflight
-    if: ${{ !cancelled() && github.ref_type == 'branch' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (needs.webhook-preflight.result == 'success' && needs.webhook-preflight.outputs.duplicate == 'false')) }}
+    if: ${{ !cancelled() && github.ref_type == 'branch' && (github.event_name == 'workflow_dispatch' || (needs.webhook-preflight.result == 'success' && needs.webhook-preflight.outputs.duplicate == 'false')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -215,22 +212,6 @@ jobs:
             day="$(date -d "@$((10#$EVENT_TIME - offset))" +%F)"
             uv run download_history.py --date "$day"
           done
-
-      - name: Reconcile scheduled activities
-        if: github.event_name == 'schedule'
-        working-directory: scripts
-        env:
-          SCHEDULE: ${{ github.event.schedule }}
-          C2_ACCESS_TOKEN: ${{ secrets.C2_ACCESS_TOKEN }}
-        run: |
-          set -euo pipefail
-          case "$SCHEDULE" in
-            '15 19 * * *') day=yesterday ;;
-            '35 * * * *') day=today ;;
-            *) echo "Unexpected schedule" >&2; exit 1 ;;
-          esac
-          WORKOUT_DATE="$(TZ=Asia/Shanghai date -d "$day" +%F)"
-          uv run download_history.py --date "$WORKOUT_DATE"
 
       # 保留 Python 生成的热力图 (用于仓库存档)
       - name: Generate Activity Heatmap (Static)
